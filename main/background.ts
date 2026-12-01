@@ -2,6 +2,7 @@ import path from "path";
 import { app, ipcMain, nativeTheme, dialog, globalShortcut, BrowserWindow } from "electron";
 import serve from "electron-serve";
 import { createWindow } from "./helpers";
+import { log } from "./helpers/log";
 import { autoUpdater } from "electron-updater";
 import "./ipc/index";
 
@@ -18,6 +19,7 @@ function configureAutoUpdater(mainWindow: Electron.BrowserWindow) {
 
   // error
   autoUpdater.on('error', (err) => {
+    log.error('auto updater reported an error', { error: err });
     dialog.showErrorBox('Error', err.message);
   });
 
