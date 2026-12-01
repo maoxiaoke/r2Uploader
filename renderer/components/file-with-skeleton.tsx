@@ -9,6 +9,7 @@ import { ConfettiCopyText } from "./confetti-copy-text";
 import { EditableConfettiCopyText } from "@/components/editable-confetti-copy-text";
 import { FileRenderer } from "./file-renderer";
 import { BucketObject } from "../../shared/types";
+import { buildPublicUrl } from "../../shared/object-key";
 interface FileWithSkeletonProps {
   file: BucketObject;
   idx: number;
@@ -30,7 +31,7 @@ export function FileWithSkeleton({
 
   const fileType = getFiletype(file.http_metadata.contentType ?? "");
   const FileIcon = FileTypeIcons[fileType];
-  const shareUrl = `${publicDomain}/${file.key}`;
+  const shareUrl = buildPublicUrl(publicDomain, file.key);
   const [isOpen, setIsOpen] = useState(false);
 
   const focusEle = (key: string) => {
@@ -143,7 +144,7 @@ export function FileWithSkeleton({
 
     try {
       const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${newKey}`,
+        url: buildPublicUrl(publicDomain, newKey),
       });
 
       if (exists) {
