@@ -133,8 +133,7 @@ export function FileUpload({
       newName?: string;
       fromPaste?: boolean;
     } = {}
-  ) => {
-    let savePath = null;
+  ): Promise<boolean> => {
     const evtFiles =
       evt instanceof File
         ? [evt]
@@ -143,10 +142,11 @@ export function FileUpload({
         : evt.target.files;
 
     if (!evtFiles?.length) {
-      return;
+      return false;
     }
 
-    const handleSignleFileUpload = async (file) => {
+    const handleSignleFileUpload = async (file): Promise<boolean> => {
+      let savePath = null;
       const idx = files.findIndex((f) => f.file.path === file.path);
 
       if (idx === -1) {
@@ -165,7 +165,6 @@ export function FileUpload({
           {
             ...prev[idx],
             status: "uploading",
-            newName: newName,
           },
           ...prev.slice(idx + 1),
         ]);
@@ -210,6 +209,7 @@ export function FileUpload({
                 return {
                   ...f,
                   status: "completed",
+                  newName: newName ?? f.newName,
                 };
               }
 
@@ -217,7 +217,7 @@ export function FileUpload({
             })
           );
 
-          return;
+          return true;
         }
 
         throw new Error("upload_failed");
@@ -235,6 +235,8 @@ export function FileUpload({
             return f;
           })
         );
+
+        return false;
       } finally {
         if (savePath) {
           window.electron.ipc.invoke("remove-cache-file", {
@@ -244,14 +246,19 @@ export function FileUpload({
       }
     };
 
-    Array.from(evtFiles).forEach(handleSignleFileUpload);
+    const results = await Promise.all(
+      Array.from(evtFiles).map(handleSignleFileUpload)
+    );
+
+    return results.every(Boolean);
   };
 
   usePaste(
-    (files) =>
-      uploadFile(files[0], {
+    async (files) => {
+      await uploadFile(files[0], {
         fromPaste: true,
-      }),
+      });
+    },
     {
       publicDomain,
       delimiter,
@@ -285,23 +292,30 @@ export function FileUpload({
       return;
     }
 
-    const fileName = delimiter + currentFile.file.name;
+    // The key the row is stored under now, before this rename.
+    const oldKey = delimiter + (currentFile.newName ?? currentFile.file.name);
 
-    if (currentFile.status === "completed") {
-      const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${fileName}`,
-      });
-
-      if (exists) {
-        // delete the file
-        window.electron.ipc.invoke("cf-delete-object", {
-          bucket,
-          object: fileName,
-        });
-      }
+    if (delimiter + newName === oldKey) {
+      return;
     }
 
-    uploadFile(currentFile.file, { newName });
+    const uploaded = await uploadFile(currentFile.file, { newName });
+
+    if (!uploaded || currentFile.status !== "completed") {
+      return;
+    }
+
+    // Remove the old key only after the new key is stored. A rejected or
+    // failed upload must not destroy the only copy of the file.
+    try {
+      await window.electron.ipc.invoke("cf-delete-object", {
+        bucket,
+        object: oldKey,
+      });
+    } catch (error) {
+      // The new key is stored, so a stale old copy is the only consequence.
+      console.error("failed to remove the old object:", error);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
