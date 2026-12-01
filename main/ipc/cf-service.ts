@@ -17,6 +17,7 @@ import fs from "node:fs";
 import { createDefaultFileStream } from "../helpers/create-default-file-stream";
 import { getCover } from "../helpers/getCover";
 import { getCachePath } from "../helpers/cache";
+import { log } from "../helpers/log";
 
 const qsStringify = (params: Record<string, any>) => {
   return Object.entries(params)
@@ -25,10 +26,8 @@ const qsStringify = (params: Record<string, any>) => {
     .join("&");
 };
 
-const _fetch = async <T = any>(
-  url: string,
-  params: any
-): Promise<{
+type CfResponse<T> = {
+  status: number;
   json: () => Promise<{
     success: boolean;
     errors: Array<{
@@ -41,14 +40,25 @@ const _fetch = async <T = any>(
     };
     result: T;
   }>;
-  status: number;
-}> => {
+};
+
+const _fetch = async <T = any>(
+  url: string,
+  params: any
+): Promise<CfResponse<T>> => {
   const config = getConfig();
   const accountId = config.accountId;
   const r2Token = config.r2Token;
+  const method: string = params?.method ?? "GET";
 
   if (!accountId || !r2Token) {
+    log.warn("cf request skipped because cloudflare credentials are not configured", {
+      method,
+      url,
+    });
+
     return {
+      status: 0,
       json: async () => ({
         success: false,
         errors: [],
@@ -59,15 +69,65 @@ const _fetch = async <T = any>(
   }
 
   const _url = url.replace("*", accountId);
+  const startedAt = Date.now();
+  let response;
 
-  return fetch(_url, {
-    ...params,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${r2Token}`,
-      ...(params?.headers ?? {}),
+  try {
+    response = await fetch(_url, {
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${r2Token}`,
+        ...(params?.headers ?? {}),
+      },
+    });
+  } catch (error) {
+    log.error("cf request failed before cloudflare answered", {
+      method,
+      url,
+      durationMs: Date.now() - startedAt,
+      error,
+    });
+    throw error;
+  }
+
+  const status: number = response.status;
+
+  return {
+    status,
+    json: async () => {
+      const durationMs = Date.now() - startedAt;
+      let data;
+
+      try {
+        data = await response.json();
+      } catch (error) {
+        log.error("cf request response body could not be parsed", {
+          method,
+          url,
+          status,
+          durationMs,
+          error,
+        });
+        throw error;
+      }
+
+      if (data?.success === false) {
+        log.error("cf request rejected by cloudflare", {
+          method,
+          url,
+          status,
+          durationMs,
+          cfErrors: data?.errors,
+          cfMessages: data?.messages,
+        });
+      } else {
+        log.info("cf request completed", { method, url, status, durationMs });
+      }
+
+      return data;
     },
-  });
+  };
 };
 
 /**
@@ -189,7 +249,10 @@ ipcMain.handle("cf-get-buckets", async (evt, { cacheOnly = false }) => {
 
     newestBuckets = storeBuckets(customDomainsUpdatedBuckets, false);
   } catch (error) {
-    // do nothing..., just log
+    log.error("cf bucket domains could not be refreshed", {
+      bucketCount: updatedBuckets.length,
+      error,
+    });
   }
 
   return {
@@ -268,7 +331,11 @@ ipcMain.handle(
         }
       }
     } catch (error) {
-      console.log("error", error);
+      log.error("cf bucket object cache could not be updated", {
+        bucketName,
+        prefix,
+        error,
+      });
       // do nothing...
     }
 
@@ -355,7 +422,13 @@ ipcMain.handle(
         }
       }
     } catch (error) {
-      console.log("error", error);
+      log.error("cf uploaded object cache could not be updated", {
+        bucketName,
+        fileName,
+        fromPaste,
+        uploaded: data?.success === true,
+        error,
+      });
     }
 
     return data;
@@ -430,6 +503,10 @@ ipcMain.handle("cf-create-bucket", async (event, { name, location }) => {
       );
       managedDomainData = await managedDomainResp.json();
     } catch (error) {
+      log.error("cf managed domain could not be enabled for the new bucket", {
+        bucketName: name,
+        error,
+      });
       // do nothing...
       // We will try to enable managed domain when open this bucket
     }
@@ -461,6 +538,8 @@ ipcMain.handle("cf-delete-bucket", async (event, { name }) => {
   const data = await response.json();
 
   if (data.success) {
+    log.info("cf bucket deleted", { bucketName: name });
+
     const buckets = getBuckets();
 
     const updatedBuckets = buckets.filter((bucket) => bucket.name !== name);
@@ -483,6 +562,13 @@ ipcMain.handle("cf-delete-object", async (evt, { bucket, object }) => {
   );
 
   const data = await response.json();
+
+  if (data?.success) {
+    log.info("cf objects deleted", {
+      bucketName: bucket,
+      objectCount: Array.isArray(object) ? object.length : 1,
+    });
+  }
 
   return data;
 });
@@ -541,16 +627,35 @@ ipcMain.handle(
       }
 
       // Step 3: Delete the old object
-      await _fetch(
+      const deleteResponse = await _fetch(
         `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects`,
         {
           method: "DELETE",
           body: JSON.stringify([oldObjectKey]),
         }
       );
+      const deleteData = await deleteResponse.json();
+
+      if (deleteData?.success) {
+        log.info("cf object renamed", { bucket, oldObjectKey, newObjectKey });
+      } else {
+        log.error("cf rename kept the original object because its delete failed", {
+          bucket,
+          oldObjectKey,
+          newObjectKey,
+          cfErrors: deleteData?.errors,
+        });
+      }
 
       return uploadData;
     } catch (error) {
+      log.error("cf object rename failed", {
+        bucket,
+        oldObjectKey,
+        newObjectKey,
+        error,
+      });
+
       return {
         success: false,
         errors: [

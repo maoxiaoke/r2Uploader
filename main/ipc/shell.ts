@@ -9,6 +9,7 @@ import {
 import { download } from "electron-dl";
 import { getCachePath } from "../helpers/cache";
 import fs from "node:fs";
+import { log } from "../helpers/log";
 
 /**
  * open the browser
@@ -30,6 +31,7 @@ ipcMain.handle("export-file", async (event, { url }) => {
 
     return true;
   } catch (error) {
+    log.error("export file failed", { url, error });
     return false;
   }
 });
@@ -60,6 +62,7 @@ ipcMain.handle("copy-2-clipboard", async (evt, { url, copyFileType }) => {
 
     return true;
   } catch (e) {
+    log.error("copy to clipboard failed", { url, copyFileType, error: e });
     return false;
   }
 });
@@ -79,6 +82,7 @@ ipcMain.handle("download-file", async (evt, { url }) => {
     const savePath = downloadRes.getSavePath();
     return savePath;
   } catch (e) {
+    log.error("download file failed", { url, error: e });
     return null;
   }
 })
