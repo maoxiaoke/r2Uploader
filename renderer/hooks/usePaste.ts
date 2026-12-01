@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { v4 as uuidv4 } from 'uuid';
+import { buildPublicUrl } from '../../shared/object-key';
 
 export const usePaste = (callback: (files: File[]) => Promise<void>, {
   publicDomain,
@@ -21,7 +22,7 @@ export const usePaste = (callback: (files: File[]) => Promise<void>, {
         const fileName = delimiter + file.name;
 
         const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-          url: `${publicDomain}/${fileName}`,
+          url: buildPublicUrl(publicDomain, fileName),
         });
 
         if (exists) {

@@ -23,6 +23,7 @@ import { SimpleUseTooltip } from "@/components/simple-use-tooltip";
 import { FileTypeIcons } from "@/components/file-type-icons";
 import { EditableConfettiCopyText } from "@/components/editable-confetti-copy-text";
 import { usePaste } from "@/hooks/usePaste";
+import { buildPublicUrl } from "../../shared/object-key";
 
 const FileStatus = ({
   status,
@@ -178,7 +179,7 @@ export function FileUpload({
           const exists = await window.electron.ipc.invoke(
             "cf-check-file-exists",
             {
-              url: `${publicDomain}/${fileName}`,
+              url: buildPublicUrl(publicDomain, fileName),
             }
           );
 
@@ -191,7 +192,7 @@ export function FileUpload({
         if (!file.path && !fromPaste) {
           const oldPath = delimiter + file.name;
           savePath = await window.electron.ipc.invoke("download-file", {
-            url: `${publicDomain}/${oldPath}`,
+            url: buildPublicUrl(publicDomain, oldPath),
           });
         }
 
@@ -289,7 +290,7 @@ export function FileUpload({
 
     if (currentFile.status === "completed") {
       const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${fileName}`,
+        url: buildPublicUrl(publicDomain, fileName),
       });
 
       if (exists) {
@@ -403,7 +404,7 @@ export function FileUpload({
                     <div>
                       <EditableConfettiCopyText
                         text={shortenPath(fileName, 36)}
-                        shareUrl={`${publicDomain}/${fileName}`}
+                        shareUrl={buildPublicUrl(publicDomain, fileName)}
                         canEdit={
                           file.status === "completed" || file.status === "error"
                         }

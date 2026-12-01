@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { buildPublicUrl } from "../../shared/object-key";
 
 export interface CreateFolderProps {
   bucketName: string;
@@ -39,7 +40,7 @@ export function CreateFolder({ children, bucketName, delimiter, publicDomain, on
 
     try {
       const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${folderPath}/${defaultFileName}`,
+        url: buildPublicUrl(publicDomain, `${folderPath}/${defaultFileName}`),
       });
 
       if (exists) {

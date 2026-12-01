@@ -17,11 +17,15 @@ import fs from "node:fs";
 import { createDefaultFileStream } from "../helpers/create-default-file-stream";
 import { getCover } from "../helpers/getCover";
 import { getCachePath } from "../helpers/cache";
+import { encodeObjectKey, buildPublicUrl } from "../../shared/object-key";
 
 const qsStringify = (params: Record<string, any>) => {
   return Object.entries(params)
     .filter(([_, value]) => !!value)
-    .map(([key, value]) => `${key}=${value}`)
+    .map(
+      ([key, value]) =>
+        `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`
+    )
     .join("&");
 };
 
@@ -258,7 +262,10 @@ ipcMain.handle(
         );
         const publicDomain = getBucketPublicDomain(bucketName);
         if (findTheFirstImageOfThisFolder) {
-          const cover = `${publicDomain}/${findTheFirstImageOfThisFolder.key}`;
+          const cover = buildPublicUrl(
+            publicDomain,
+            findTheFirstImageOfThisFolder.key
+          );
           appendBucketDelimiters(bucketName, [
             {
               key: delimiterFromPrefix,
@@ -330,7 +337,9 @@ ipcMain.handle(
       uploaded: string;
       storage_class: "Standard";
     }>(
-      `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucketName}/objects/${fileName}`,
+      `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucketName}/objects/${encodeObjectKey(
+        fileName
+      )}`,
       {
         method: "PUT",
         body: file,
@@ -512,7 +521,7 @@ ipcMain.handle(
       const cacheDir = getCachePath();
 
       // Step 1: Download the old object to local cache
-      const oldUrl = `${publicDomain}/${oldObjectKey}`;
+      const oldUrl = buildPublicUrl(publicDomain, oldObjectKey);
       const downloadRes = await download(win, oldUrl, {
         directory: cacheDir,
       });
@@ -525,7 +534,9 @@ ipcMain.handle(
       // Step 2: Upload with the new key
       const file = fs.createReadStream(cachePath);
       const uploadResponse = await _fetch(
-        `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects/${newObjectKey}`,
+        `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects/${encodeObjectKey(
+          newObjectKey
+        )}`,
         {
           method: "PUT",
           body: file,
@@ -574,7 +585,9 @@ ipcMain.handle("cf-create-folder", async (event, { bucketName, fileName }) => {
   const defaultFileStream = await createDefaultFileStream();
 
   const response = await _fetch(
-    `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucketName}/objects/${fileName}`,
+    `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucketName}/objects/${encodeObjectKey(
+      fileName
+    )}`,
     {
       method: "PUT",
       body: defaultFileStream,
