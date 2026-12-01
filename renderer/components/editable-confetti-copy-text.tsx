@@ -7,6 +7,8 @@ export const EditableConfettiCopyText = ({ text, shareUrl, className, canEdit = 
   const [editedText, setEditedText] = useState(text);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  // Enter and blur both submit the edit; submit it once per edit session.
+  const submittedRef = useRef(false);
 
   useEffect(() => {
     if (isEditing) {
@@ -17,12 +19,22 @@ export const EditableConfettiCopyText = ({ text, shareUrl, className, canEdit = 
   }, [isEditing]);
 
   const changeName = async () => {
+    if (submittedRef.current) {
+      return;
+    }
+
+    submittedRef.current = true;
     setIsEditing(false);
 
     if (editedText !== text) {
       await onChangeName?.(editedText, text);
     }
   }
+
+  const startEditing = () => {
+    submittedRef.current = false;
+    setIsEditing(true);
+  };
 
   if (isEditing && canEdit) {
     return (
@@ -35,6 +47,6 @@ export const EditableConfettiCopyText = ({ text, shareUrl, className, canEdit = 
   }
 
   return (
-    <ConfettiCopyText text={text} shareUrl={shareUrl} className={className} canEdit={canEdit} onEdit={() => setIsEditing(true)} />
+    <ConfettiCopyText text={text} shareUrl={shareUrl} className={className} canEdit={canEdit} onEdit={startEditing} />
   );
 };
