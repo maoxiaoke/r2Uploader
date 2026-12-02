@@ -2,10 +2,10 @@ import { useEffect } from "react";
 import { v4 as uuidv4 } from 'uuid';
 
 export const usePaste = (callback: (files: File[]) => Promise<void>, {
-  publicDomain,
+  bucket,
   delimiter,
 }: {
-  publicDomain: string;
+  bucket: string;
   delimiter: string;
 }) => {
   const onPaste = async (event: ClipboardEvent) => {
@@ -20,11 +20,15 @@ export const usePaste = (callback: (files: File[]) => Promise<void>, {
 
         const fileName = delimiter + file.name;
 
-        const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-          url: `${publicDomain}/${fileName}`,
-        });
+        const existence = await window.electron.ipc.invoke(
+          "cf-check-file-exists",
+          {
+            bucketName: bucket,
+            objectKey: fileName,
+          }
+        );
 
-        if (exists) {
+        if (existence !== "absent") {
           // generate a unique file name
           const uniqueFileName = `${uuidv4()}.${file.type.split('/')[1]}`;
           file = new File([file], uniqueFileName, { type: file.type });

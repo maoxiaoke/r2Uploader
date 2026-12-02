@@ -55,6 +55,7 @@ const _fetch = async <T = any>(
         messages: [],
         result: {} as T,
       }),
+      status: 0,
     };
   }
 
@@ -277,18 +278,54 @@ ipcMain.handle(
 );
 
 /**
- * file exists
+ * Look an object up in the bucket through the R2 API with the configured
+ * token, so the answer does not depend on public read access.
+ * Returns "unknown" when the API cannot answer, so that a request that failed
+ * never reads as "the object does not exist".
  */
-ipcMain.handle("cf-check-file-exists", async (evt, { url }) => {
-  try {
-    const response = await _fetch(url, {
-      method: "HEAD",
-    });
-
-    return response.status === 200;
-  } catch (error) {
-    return false;
+const getObjectExistence = async (
+  bucketName: string,
+  objectKey: string
+): Promise<"exists" | "absent" | "unknown"> => {
+  if (!bucketName || !objectKey) {
+    return "unknown";
   }
+
+  try {
+    const response = await _fetch(
+      `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucketName}/objects?prefix=${encodeURIComponent(
+        objectKey
+      )}&per_page=1000`,
+      {
+        method: "GET",
+      }
+    );
+
+    if (response.status !== 200) {
+      return "unknown";
+    }
+
+    const data = await response.json();
+
+    if (!data?.success || !Array.isArray(data?.result)) {
+      return "unknown";
+    }
+
+    const exists = data.result.some(
+      (object: { key?: string }) => object?.key === objectKey
+    );
+
+    return exists ? "exists" : "absent";
+  } catch (error) {
+    return "unknown";
+  }
+};
+
+/**
+ * file exists: "exists", "absent", or "unknown" when the check could not run
+ */
+ipcMain.handle("cf-check-file-exists", async (evt, { bucketName, objectKey }) => {
+  return getObjectExistence(bucketName, objectKey);
 });
 
 /**
@@ -304,14 +341,35 @@ ipcMain.handle(
       filePath,
       fileType,
       fromPaste,
+      forceUpload = false,
     }: {
       bucketName: string;
       fileName: string;
       filePath: string;
       fileType: string;
       fromPaste: boolean;
+      forceUpload?: boolean;
     }
   ) => {
+    if (!forceUpload) {
+      const existence = await getObjectExistence(bucketName, fileName);
+
+      if (existence !== "absent") {
+        return {
+          success: false,
+          errors: [
+            {
+              code: existence === "exists" ? 409 : 503,
+              message:
+                existence === "exists" ? "file_exists" : "existence_check_failed",
+            },
+          ],
+          messages: [],
+          result: null,
+        };
+      }
+    }
+
     let file;
 
     if (fromPaste) {

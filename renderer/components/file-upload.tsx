@@ -175,15 +175,20 @@ export function FileUpload({
 
       try {
         if (!forceUpload) {
-          const exists = await window.electron.ipc.invoke(
+          const existence = await window.electron.ipc.invoke(
             "cf-check-file-exists",
             {
-              url: `${publicDomain}/${fileName}`,
+              bucketName: bucket,
+              objectKey: fileName,
             }
           );
 
-          if (exists) {
+          if (existence === "exists") {
             throw new Error("file_exists");
+          }
+
+          if (existence !== "absent") {
+            throw new Error("existence_check_failed");
           }
         }
 
@@ -201,7 +206,12 @@ export function FileUpload({
           filePath: savePath ?? file.path,
           fileType: file.type,
           fromPaste: fromPaste,
+          forceUpload: forceUpload,
         });
+
+        if (rsp?.errors?.some((err) => err?.message === "file_exists")) {
+          throw new Error("file_exists");
+        }
 
         if (rsp.success) {
           setFiles((prev) =>
@@ -253,7 +263,7 @@ export function FileUpload({
         fromPaste: true,
       }),
     {
-      publicDomain,
+      bucket,
       delimiter,
     }
   );
@@ -288,11 +298,15 @@ export function FileUpload({
     const fileName = delimiter + currentFile.file.name;
 
     if (currentFile.status === "completed") {
-      const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${fileName}`,
-      });
+      const existence = await window.electron.ipc.invoke(
+        "cf-check-file-exists",
+        {
+          bucketName: bucket,
+          objectKey: fileName,
+        }
+      );
 
-      if (exists) {
+      if (existence === "exists") {
         // delete the file
         window.electron.ipc.invoke("cf-delete-object", {
           bucket,

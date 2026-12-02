@@ -38,12 +38,20 @@ export function CreateFolder({ children, bucketName, delimiter, publicDomain, on
     const folderPath = delimiter ? `${delimiter}/${name}` : name;
 
     try {
-      const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${folderPath}/${defaultFileName}`,
-      });
+      const existence = await window.electron.ipc.invoke(
+        "cf-check-file-exists",
+        {
+          bucketName,
+          objectKey: `${folderPath}/${defaultFileName}`,
+        }
+      );
 
-      if (exists) {
+      if (existence === "exists") {
         throw new Error("folder_already_exists");
+      }
+
+      if (existence !== "absent") {
+        throw new Error("existence_check_failed");
       }
 
       await window.electron.ipc.invoke("cf-create-folder", {
