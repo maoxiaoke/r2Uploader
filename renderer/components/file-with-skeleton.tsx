@@ -142,12 +142,25 @@ export function FileWithSkeleton({
     }
 
     try {
-      const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${newKey}`,
-      });
+      const existence = await window.electron.ipc.invoke(
+        "cf-check-file-exists",
+        {
+          bucketName: bucket,
+          objectKey: newKey,
+        }
+      );
 
-      if (exists) {
+      if (existence === "exists") {
         toast.error("Target file already exists!", {
+          style: {
+            fontSize: "13px",
+          },
+        });
+        return;
+      }
+
+      if (existence !== "absent") {
+        toast.error("Could not check the target file. Try again.", {
           style: {
             fontSize: "13px",
           },
