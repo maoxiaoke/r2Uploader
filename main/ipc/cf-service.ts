@@ -18,6 +18,14 @@ import { createDefaultFileStream } from "../helpers/create-default-file-stream";
 import { getCover } from "../helpers/getCover";
 import { getCachePath } from "../helpers/cache";
 
+// R2 requires slashes inside an object key to stay literal and every other
+// reserved character to be percent-encoded, so encode each segment separately.
+const encodeObjectKey = (key: string) =>
+  key
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
 const qsStringify = (params: Record<string, any>) => {
   return Object.entries(params)
     .filter(([_, value]) => !!value)
@@ -475,14 +483,19 @@ ipcMain.handle("cf-delete-bucket", async (event, { name }) => {
 
 ipcMain.handle("cf-delete-object", async (evt, { bucket, object }) => {
   const response = await _fetch(
-    `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects`,
+    `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects/${encodeObjectKey(
+      object
+    )}`,
     {
       method: "DELETE",
-      body: JSON.stringify([object]),
     }
   );
 
   const data = await response.json();
+
+  if (data?.success) {
+    deleteBucketObject(bucket, object);
+  }
 
   return data;
 });
@@ -541,13 +554,21 @@ ipcMain.handle(
       }
 
       // Step 3: Delete the old object
-      await _fetch(
-        `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects`,
+      const deleteResponse = await _fetch(
+        `https://api.cloudflare.com/client/v4/accounts/*/r2/buckets/${bucket}/objects/${encodeObjectKey(
+          oldObjectKey
+        )}`,
         {
           method: "DELETE",
-          body: JSON.stringify([oldObjectKey]),
         }
       );
+      const deleteData = await deleteResponse.json();
+
+      if (!deleteData?.success) {
+        return deleteData;
+      }
+
+      deleteBucketObject(bucket, oldObjectKey);
 
       return uploadData;
     } catch (error) {
