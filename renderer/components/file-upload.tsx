@@ -104,11 +104,15 @@ export function FileUpload({
   bucket,
   publicDomain,
   onClose,
+  onPasteUploaded,
+  enablePaste = true,
 }: {
   children: React.ReactNode;
   bucket: string;
   publicDomain: string;
   onClose?: (files: UploadFile[]) => void;
+  onPasteUploaded?: () => void;
+  enablePaste?: boolean;
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -217,6 +221,10 @@ export function FileUpload({
             })
           );
 
+          if (fromPaste) {
+            onPasteUploaded?.();
+          }
+
           return;
         }
 
@@ -255,6 +263,7 @@ export function FileUpload({
     {
       publicDomain,
       delimiter,
+      enabled: enablePaste,
     }
   );
 
