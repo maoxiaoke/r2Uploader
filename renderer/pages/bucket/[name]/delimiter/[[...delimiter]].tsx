@@ -216,6 +216,7 @@ export default function BucketPage() {
           <FileUpload
             bucket={bucketName}
             onClose={appendFiles}
+            onPasteUploaded={update}
             publicDomain={publicDomain}
           >
             <Button
@@ -302,6 +303,7 @@ export default function BucketPage() {
             bucket={bucketName}
             onClose={update}
             publicDomain={publicDomain}
+            enablePaste={false}
           >
             <Button type="button" size="sm" className="mt-6 z-20">
               <Plus /> New Object
