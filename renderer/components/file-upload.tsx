@@ -107,7 +107,7 @@ export function FileUpload({
 }: {
   children: React.ReactNode;
   bucket: string;
-  publicDomain: string;
+  publicDomain?: string;
   onClose?: (files: UploadFile[]) => void;
 }) {
   const router = useRouter();
@@ -174,7 +174,7 @@ export function FileUpload({
       const fileName = delimiter + (newName ?? file.name);
 
       try {
-        if (!forceUpload) {
+        if (!forceUpload && publicDomain) {
           const exists = await window.electron.ipc.invoke(
             "cf-check-file-exists",
             {
@@ -188,7 +188,7 @@ export function FileUpload({
         }
 
         // if the file path is not set, download the file
-        if (!file.path && !fromPaste) {
+        if (!file.path && !fromPaste && publicDomain) {
           const oldPath = delimiter + file.name;
           savePath = await window.electron.ipc.invoke("download-file", {
             url: `${publicDomain}/${oldPath}`,
@@ -287,7 +287,7 @@ export function FileUpload({
 
     const fileName = delimiter + currentFile.file.name;
 
-    if (currentFile.status === "completed") {
+    if (currentFile.status === "completed" && publicDomain) {
       const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
         url: `${publicDomain}/${fileName}`,
       });
@@ -403,7 +403,11 @@ export function FileUpload({
                     <div>
                       <EditableConfettiCopyText
                         text={shortenPath(fileName, 36)}
-                        shareUrl={`${publicDomain}/${fileName}`}
+                        shareUrl={
+                          publicDomain
+                            ? `${publicDomain}/${fileName}`
+                            : undefined
+                        }
                         canEdit={
                           file.status === "completed" || file.status === "error"
                         }

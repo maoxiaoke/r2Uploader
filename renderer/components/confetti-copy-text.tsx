@@ -2,10 +2,11 @@ import { useConfetti } from "@/hooks/useConfetti";
 import { useState } from "react";
 import { Copy, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { warnNoPublicDomain } from "@/lib/public-access";
 
 export type ConfettiCopyTextProps = {
   text: string;
-  shareUrl: string;
+  shareUrl?: string;
   className?: string;
   canEdit?: boolean;
   onEdit?: () => void;
@@ -34,6 +35,11 @@ export const ConfettiCopyText = ({
         )}
         data-confetti-text="Copied!"
         onClick={() => {
+          if (!shareUrl) {
+            warnNoPublicDomain();
+            return;
+          }
+
           navigator.clipboard.writeText(shareUrl);
           confetti();
         }}

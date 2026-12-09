@@ -5,7 +5,7 @@ export const usePaste = (callback: (files: File[]) => Promise<void>, {
   publicDomain,
   delimiter,
 }: {
-  publicDomain: string;
+  publicDomain?: string;
   delimiter: string;
 }) => {
   const onPaste = async (event: ClipboardEvent) => {
@@ -20,9 +20,11 @@ export const usePaste = (callback: (files: File[]) => Promise<void>, {
 
         const fileName = delimiter + file.name;
 
-        const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-          url: `${publicDomain}/${fileName}`,
-        });
+        const exists = publicDomain
+          ? await window.electron.ipc.invoke("cf-check-file-exists", {
+              url: `${publicDomain}/${fileName}`,
+            })
+          : false;
 
         if (exists) {
           // generate a unique file name

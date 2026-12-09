@@ -31,6 +31,8 @@ import { useDelimiters } from "@/hooks/useDelimiters";
 import { Masonry } from "antd";
 
 import type { UploadFile } from "@/components/file-upload";
+import { getBucketPublicHost } from "../../../../../shared/public-domain";
+
 import type { BucketObject } from "../../../../../shared/types";
 
 export default function BucketPage() {
@@ -52,17 +54,10 @@ export default function BucketPage() {
     return debouncedPrefix;
   }, [delimiterNames, debouncedPrefix]);
 
-  const customDomain = useMemo(() => {
-    const activeCustomDomain = (
-      currentBucket?.domains?.custom?.domains ?? []
-    ).filter((dom) => dom.enabled)[0];
-
-    return activeCustomDomain?.domain;
-  }, [currentBucket]);
-
-  const publicDomain = `https://${
-    customDomain ?? currentBucket?.domains?.managed?.domain
-  }`;
+  const publicDomain = useMemo(
+    () => getBucketPublicHost(currentBucket),
+    [currentBucket]
+  );
 
   const [files, setFiles] = useState<BucketObject[]>([]);
   const [delimiters, setDelimiters] = useState<string[]>([]);

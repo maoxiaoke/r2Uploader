@@ -11,6 +11,7 @@ import { useBucketsContext } from "@/context/buckets";
 import { CreateBucket } from "@/components/create-bucket";
 import { DeleteBucket } from "@/components/delete-bucket";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { getBucketPublicHost } from "../../shared/public-domain";
 
 export default function HomePage() {
   const [logined, setLogined] = useState(false);
@@ -116,15 +117,29 @@ export default function HomePage() {
       lastOpenedBucket: bucketName,
     });
 
-    const isManagedDomainEnabled = buckets.find(
-      (bucket) => bucket.name === bucketName
-    )?.domains?.managed?.enabled;
+    const openedBucket = buckets.find((bucket) => bucket.name === bucketName);
+
+    const isManagedDomainEnabled = openedBucket?.domains?.managed?.enabled;
 
     if (!isManagedDomainEnabled) {
       // Enable managed domain
-      await window.electron.ipc.invoke("cf-enable-managed-domain", {
-        bucketName,
-      });
+      const domainResult = await window.electron.ipc.invoke(
+        "cf-enable-managed-domain",
+        {
+          bucketName,
+        }
+      );
+
+      if (!domainResult?.success && !getBucketPublicHost(openedBucket)) {
+        toast.error(
+          "Could not enable a public domain for this bucket, so its files cannot be previewed or shared.",
+          {
+            style: {
+              fontSize: "13px",
+            },
+          }
+        );
+      }
     }
 
     router.push(`/bucket/${bucketName}/delimiter`);
