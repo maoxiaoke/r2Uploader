@@ -257,12 +257,14 @@ ipcMain.handle(
           object.http_metadata?.contentType?.startsWith("image/")
         );
         const publicDomain = getBucketPublicDomain(bucketName);
+
         if (findTheFirstImageOfThisFolder) {
-          const cover = `${publicDomain}/${findTheFirstImageOfThisFolder.key}`;
           appendBucketDelimiters(bucketName, [
             {
               key: delimiterFromPrefix,
-              coverImage: cover,
+              coverImage: publicDomain
+                ? `${publicDomain}/${findTheFirstImageOfThisFolder.key}`
+                : undefined,
             },
           ]);
         }
@@ -383,6 +385,7 @@ ipcMain.handle("cf-enable-managed-domain", async (event, { bucketName }) => {
         return {
           ...bucket,
           domains: {
+            ...bucket.domains,
             managed: data.result,
           },
         };
@@ -501,11 +504,20 @@ ipcMain.handle(
       bucket: string;
       oldObjectKey: string;
       newObjectKey: string;
-      publicDomain: string;
+      publicDomain?: string;
       contentType?: string;
     }
   ) => {
     let cachePath: string | null = null;
+
+    if (!publicDomain) {
+      return {
+        success: false,
+        errors: [{ code: 400, message: "bucket_has_no_public_domain" }],
+        messages: [],
+        result: null,
+      };
+    }
 
     try {
       const win = BrowserWindow.getFocusedWindow();

@@ -3,6 +3,8 @@ import fs from "fs";
 import { ensureAppHome } from "./path";
 import { safeParse } from "./json";
 
+import { getBucketPublicHost } from "../../shared/public-domain";
+
 import type { Bucket } from "../../shared/types";
 
 const Buckets = "_buckets.json";
@@ -22,13 +24,7 @@ export const getBucket = (bucketName: string): Bucket | undefined => {
 };
 
 export const getBucketPublicDomain = (bucketName: string): string | undefined => {
-  const bucket = getBucket(bucketName);
-
-  const customDomain = (
-    bucket?.domains?.custom?.domains ?? []
-  ).filter((dom) => dom.enabled)?.[0]?.domain;
-
-  return `https://${customDomain ?? bucket?.domains?.managed?.domain}`;
+  return getBucketPublicHost(getBucket(bucketName));
 };
 
 export const storeBuckets = (buckets: Bucket[] | Bucket, clear = true) => {

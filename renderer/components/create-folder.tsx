@@ -15,7 +15,7 @@ import { Loader2 } from "lucide-react";
 export interface CreateFolderProps {
   bucketName: string;
   delimiter: string;
-  publicDomain: string;
+  publicDomain?: string;
   children: React.ReactNode;
   onSuccess: () => void;
   onError: (error: string) => void;
@@ -38,9 +38,11 @@ export function CreateFolder({ children, bucketName, delimiter, publicDomain, on
     const folderPath = delimiter ? `${delimiter}/${name}` : name;
 
     try {
-      const exists = await window.electron.ipc.invoke("cf-check-file-exists", {
-        url: `${publicDomain}/${folderPath}/${defaultFileName}`,
-      });
+      const exists = publicDomain
+        ? await window.electron.ipc.invoke("cf-check-file-exists", {
+            url: `${publicDomain}/${folderPath}/${defaultFileName}`,
+          })
+        : false;
 
       if (exists) {
         throw new Error("folder_already_exists");

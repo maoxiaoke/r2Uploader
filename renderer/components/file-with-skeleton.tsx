@@ -8,11 +8,12 @@ import toast, { Toaster } from "react-hot-toast";
 import { ConfettiCopyText } from "./confetti-copy-text";
 import { EditableConfettiCopyText } from "@/components/editable-confetti-copy-text";
 import { FileRenderer } from "./file-renderer";
+import { warnNoPublicDomain } from "@/lib/public-access";
 import { BucketObject } from "../../shared/types";
 interface FileWithSkeletonProps {
   file: BucketObject;
   idx: number;
-  publicDomain: string;
+  publicDomain?: string;
   bucket: string;
   onDeleteFile: (object: string) => void;
   onRenameFile: (oldKey: string, newKey: string) => void;
@@ -30,7 +31,7 @@ export function FileWithSkeleton({
 
   const fileType = getFiletype(file.http_metadata.contentType ?? "");
   const FileIcon = FileTypeIcons[fileType];
-  const shareUrl = `${publicDomain}/${file.key}`;
+  const shareUrl = publicDomain ? `${publicDomain}/${file.key}` : undefined;
   const [isOpen, setIsOpen] = useState(false);
 
   const focusEle = (key: string) => {
@@ -55,6 +56,11 @@ export function FileWithSkeleton({
   }, [file.key]);
 
   const onExport = async () => {
+    if (!shareUrl) {
+      warnNoPublicDomain();
+      return;
+    }
+
     const success = await window.electron.ipc.invoke("export-file", {
       url: shareUrl,
     });
@@ -69,12 +75,22 @@ export function FileWithSkeleton({
   };
 
   const onOpenInBrowser = () => {
+    if (!shareUrl) {
+      warnNoPublicDomain();
+      return;
+    }
+
     window.electron.ipc.invoke("open-browser", {
       url: shareUrl,
     });
   };
 
   const onCopyPath = () => {
+    if (!shareUrl) {
+      warnNoPublicDomain();
+      return;
+    }
+
     navigator.clipboard.writeText(shareUrl);
     toast.success("File path is copied to your clipboard!", {
       style: {
@@ -116,6 +132,11 @@ export function FileWithSkeleton({
   };
 
   const onCopy2Clipboard = async () => {
+    if (!shareUrl) {
+      warnNoPublicDomain();
+      return;
+    }
+
     const success = await window.electron.ipc.invoke("copy-2-clipboard", {
       url: shareUrl,
       copyFileType: fileType === "image" ? "image" : "text",
@@ -131,6 +152,11 @@ export function FileWithSkeleton({
   };
 
   const onRename = async (newName: string) => {
+    if (!publicDomain) {
+      warnNoPublicDomain();
+      return;
+    }
+
     const segments = file.key.split("/");
     const oldFileName = segments.pop() ?? "";
     const prefix = segments.length ? `${segments.join("/")}/` : "";
@@ -199,7 +225,7 @@ export function FileWithSkeleton({
           onCopy2Clipboard={onCopy2Clipboard}
           showCopy2Clipboard={["text", "image", "json"].includes(fileType)}
         >
-          {fileType === "image" ? (
+          {fileType === "image" && shareUrl ? (
             <FileRenderer
               setIsLoading={setIsLoading}
               fileType={fileType}
