@@ -383,6 +383,7 @@ ipcMain.handle("cf-enable-managed-domain", async (event, { bucketName }) => {
         return {
           ...bucket,
           domains: {
+            ...bucket.domains,
             managed: data.result,
           },
         };

@@ -6,6 +6,7 @@
   "author": "nazha <maoxiaoke@outlook.com>",
   "main": "app/background.js",
   "scripts": {
+    "test": "node --test",
     "dev": "nextron",
     "build": "nextron build",
     "publish": "nextron build && electron-builder build --publish always",

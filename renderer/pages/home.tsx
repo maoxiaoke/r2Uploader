@@ -11,6 +11,7 @@ import { useBucketsContext } from "@/context/buckets";
 import { CreateBucket } from "@/components/create-bucket";
 import { DeleteBucket } from "@/components/delete-bucket";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BucketPublicAccess } from "@/components/bucket-public-access";
 
 export default function HomePage() {
   const [logined, setLogined] = useState(false);
@@ -110,22 +111,11 @@ export default function HomePage() {
     setLogined(true);
   };
 
-  const openBucket = async (bucketName: string) => {
+  const openBucket = (bucketName: string) => {
     // Save last opened bucket
     window.electron.ipc.invoke("set-config", {
       lastOpenedBucket: bucketName,
     });
-
-    const isManagedDomainEnabled = buckets.find(
-      (bucket) => bucket.name === bucketName
-    )?.domains?.managed?.enabled;
-
-    if (!isManagedDomainEnabled) {
-      // Enable managed domain
-      await window.electron.ipc.invoke("cf-enable-managed-domain", {
-        bucketName,
-      });
-    }
 
     router.push(`/bucket/${bucketName}/delimiter`);
   };
@@ -202,7 +192,9 @@ export default function HomePage() {
                         >
                           <span>{bucket.name}</span>
 
-                          <div className="flex items-center">
+                          <div className="flex items-center gap-2">
+                            <BucketPublicAccess bucket={bucket} />
+
                             <DeleteBucket
                               bucketName={bucket.name}
                               onError={(errMsg) => {
